@@ -115,7 +115,9 @@ def detail(kind, tmdb_id):
 
 def write(path, items):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    items = sorted(items, key=lambda x: (-x["rating"], -x["votes"]))
+    # vážené řazení: málo hlasů přitahuje hodnocení k 65 %
+    m = 20 if path.endswith("ceske.json") or "/concerts/" in path else 200
+    items = sorted(items, key=lambda x: -(x["rating"] * x["votes"] + 65 * m) / (x["votes"] + m))
     with open(path, "w", encoding="utf-8") as f:
         json.dump([{k: v for k, v in x.items() if k != "_kw"} for x in items], f,
                   ensure_ascii=False, separators=(",", ":"))
@@ -157,6 +159,17 @@ def main(out="data"):
     with open(f"{out}/version.json", "w", encoding="utf-8") as f:
         json.dump({"updated": NOW.isoformat(), "counts": counts}, f, ensure_ascii=False, indent=1)
     print(json.dumps(counts, ensure_ascii=False, indent=1))
+    report(out)
+
+def report(out):
+    for name in ["movie/akcni", "movie/ceske", "movie/komedie", "movie/lgbt", "movie/pohadka",
+                 "tv/ceske", "concerts/all", "concerts/rock", "concerts/klasika"]:
+        with open(f"{out}/{name}.json", encoding="utf-8") as f:
+            d = json.load(f)
+        print(f"UKAZKA {name}: {len(d)} titulů, bez CZ popisu {sum(not x['plotCs'] for x in d)}, "
+              f"od 2020 {sum(x['year'] >= 2020 for x in d)}")
+        for x in d[:10]:
+            print(f"UKAZKA   {x['rating']}% ({x['votes']}) {x['year']} {x['cs']}")
 
 if __name__ == "__main__":
     main()
