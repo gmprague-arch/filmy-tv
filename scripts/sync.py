@@ -146,7 +146,7 @@ def main(out="data"):
 
         ids = []
         if keywords.get("concert"):
-            ids = discover("movie", {"with_keywords": keywords["concert"], "with_genres": 10402,
+            ids = discover("movie", {"with_keywords": keywords["concert"], "with_genres": 10402, "without_genres": "18|16",
                                      "vote_count.gte": 3}, 2000)
         concerts = [c for c in pool.map(lambda i: detail("movie", i), ids) if c]
         write(f"{out}/concerts/all.json", concerts)

@@ -1,0 +1,88 @@
+name: Sestavit a zveřejnit
+on:
+  push:
+    branches: [main, app]
+  schedule:
+    - cron: '17 3 1 * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: publish
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SIGNING_PASSWORD: ${{ secrets.SIGNING_PASSWORD }}
+    outputs:
+      signed: ${{ steps.apk.outputs.signed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Podpisový klíč (vytvoří se jen poprvé, uložený je zašifrovaný)
+        if: env.SIGNING_PASSWORD != '' && github.ref == 'refs/heads/main'
+        run: |
+          if [ ! -f app/signing.p12 ]; then
+            [ ${#SIGNING_PASSWORD} -ge 24 ] || { echo "SIGNING_PASSWORD musí mít aspoň 24 znaků."; exit 1; }
+            keytool -genkeypair -keystore app/signing.p12 -storetype PKCS12 -storepass:env SIGNING_PASSWORD \
+              -keypass:env SIGNING_PASSWORD -alias filmytv -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Filmy TV"
+            git config user.name github-actions
+            git config user.email github-actions@users.noreply.github.com
+            git add -f app/signing.p12
+            git commit -m "Zašifrovaný podpisový klíč"
+            git push
+          fi
+      - name: Aplikace
+        id: apk
+        run: |
+          mkdir -p site/app
+          if [ -n "$SIGNING_PASSWORD" ] && [ -f app/signing.p12 ]; then
+            gradle --no-daemon :app:assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk site/app/filmy-tv.apk
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Chybí SIGNING_PASSWORD, sestavuji jen zkušební verzi."
+            gradle --no-daemon :app:assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk site/app/filmy-tv-zkusebni.apk
+          fi
+      - name: Stažení z TMDB
+        if: github.ref == 'refs/heads/main'
+        env:
+          TMDB_API_KEY: ${{ secrets.TMDB_API_KEY }}
+        run: python3 scripts/sync.py site/data
+      - name: Popis verze
+        if: steps.apk.outputs.signed == 'true'
+        run: |
+          code=$(grep -oP 'versionCode \K\d+' app/build.gradle)
+          name=$(grep -oP "versionName '\K[^']+" app/build.gradle)
+          sha=$(sha256sum site/app/filmy-tv.apk | cut -d' ' -f1)
+          echo "{\"code\":$code,\"name\":\"$name\",\"apk\":\"app/filmy-tv.apk\",\"sha256\":\"$sha\"}" > site/app/version.json
+          cp scripts/index.html site/index.html
+      - uses: actions/upload-artifact@v4
+        if: github.ref != 'refs/heads/main'
+        with:
+          name: apk
+          path: site/app
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' && steps.apk.outputs.signed == 'true'
+        with:
+          path: site
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - id: pages
+        uses: actions/deploy-pages@v4

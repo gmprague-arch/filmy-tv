@@ -1,2 +1,5 @@
 data/
+site/
+build/
+.gradle/
 __pycache__/

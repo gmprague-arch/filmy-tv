@@ -1,0 +1,27 @@
+plugins { id 'com.android.application' version '8.7.3' }
+
+android {
+    namespace 'cz.filmytv'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'cz.filmytv'
+        minSdk 26
+        targetSdk 34
+        // při každé změně aplikace zvýšit obě čísla, jinak TV aktualizaci nenabídne
+        versionCode 1
+        versionName '1.0'
+    }
+    def password = System.getenv('SIGNING_PASSWORD')
+    if (password) {
+        signingConfigs {
+            release {
+                storeFile file('signing.p12')
+                storeType 'PKCS12'
+                storePassword password
+                keyAlias 'filmytv'
+                keyPassword password
+            }
+        }
+        buildTypes { release { signingConfig signingConfigs.release } }
+    }
+}

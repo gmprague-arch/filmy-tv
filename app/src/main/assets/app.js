@@ -1,0 +1,205 @@
+'use strict';
+const BASE = window.DATA_BASE || 'https://gmprague-arch.github.io/filmy-tv/';
+const native = window.Native || null;
+const MAIN = [['České','flag','#ff8f8f'],['Akční','boom','#ff8a5c'],['Komedie','smile','#ffd75e'],['Romantika','heart','#ff7ba9'],['Thriller','eye','#b9c2dd'],['Sci-Fi','rocket','#6fd3ff'],['Animovaný','cat','#8be08b'],['LGBT','rainbow','#d7a6ff']];
+const GIGS = [['Rock','guitar','#ff8a5c'],['Pop','mic','#ff7ba9'],['Metal','bolt','#cfd6ea'],['Hip-hop','head','#ffd75e'],['Elektronická','wave2','#6fd3ff'],['Klasika','note','#d9c29a'],['Jazz','disc','#8be08b']];
+const EXTRA = [['Punk','bolt','#ff9d9d'],['Blues','guitar','#6fb6ff'],['Folk','guitar','#b7c98f'],['Country','star','#e8b070']];
+const MORE = [['Dobrodružný','compass','#ffb86b'],['Dokumentární','camera','#9fd8c8'],['Drama','mask','#c9a6ff'],['Fantasy','wand','#f0a6ff'],['Historický','column','#d9c29a'],['Horor','ghost','#cfd6ea'],['Hudební','note','#7fe0e8'],['Katastrofický','wave','#6fb6ff'],['Krimi','search','#ff9d9d'],['Muzikál','mic','#ffa8d8'],['Mysteriózní','question','#a9b4ff'],['Pohádka','crown','#ffd75e'],['Psychologický','spiral','#b8e986'],['Rodinný','home','#ffc28a'],['Sportovní','cup','#ffe27a'],['Válečný','shield','#b7c98f'],['Western','star','#e8b070'],['Životopisný','person','#a8d0ff'],['Krátkometrážní','timer','#8fe3b0']];
+const find = (n) => MAIN.concat(GIGS, EXTRA, MORE).find((m) => m[0] === n) || [n, 'film', '#8fd0ff'];
+const NOW = new Date().getFullYear();
+const state = { lang: load('lang', 'cs'), screen: 'home', type: 'movie', cat: 'Akční', era: 'new', year: String(NOW), item: null, count: 18, back: [] };
+const cache = {};
+let list = null, failed = false, update = null, visible = [];
+
+function load(k, d) { try { return localStorage.getItem(k) || d; } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+const li = () => (state.lang === 'en' ? 1 : 0);
+const tr = (k) => UI[k][li()];
+const nm = (n) => (NAMES[n] ? NAMES[n][li()] : n);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const slug = (n) => n.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(' ').join('-');
+const icon = (c, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${c[2]}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${I[c[1]]}"/></svg>`;
+const poster = (x, w) => (x.poster ? `<img loading="lazy" alt="" src="${window.POSTER_BASE || 'https://image.tmdb.org/t/p/'}${w}${esc(x.poster)}">` : '');
+const title = (x) => (li() ? x.en : x.cs);
+const FLAGS = [
+  '<svg width="56" height="38" viewBox="0 0 60 40"><rect width="60" height="20" fill="#fff"/><rect y="20" width="60" height="20" fill="#d7141a"/><path d="M0 0L30 20L0 40Z" fill="#11457e"/></svg>',
+  '<svg width="56" height="38" viewBox="0 0 60 40"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="14"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="8"/></svg>'];
+const btn = (act, arg, cls, html, id) => `<button class="${cls}" data-act="${act}" data-arg="${esc(arg)}" data-id="${esc(id || act + ':' + arg)}">${html}</button>`;
+
+function fetchList() {
+  const path = state.type === 'concert' ? `data/concerts/${slug(state.cat)}.json` : `data/${state.type}/${slug(state.cat)}.json`;
+  list = cache[path] || null; failed = false;
+  if (list) return;
+  fetch(BASE + path).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then((d) => { cache[path] = d; fetchList(); render(); })
+    .catch(() => { failed = true; render(); });
+}
+
+function filtered() {
+  if (!list) return [];
+  if (state.screen === 'category') {
+    const y = state.year;
+    return list.filter((x) => y === 'all' || (y === 'old' ? x.year < 2015 : y === 'mid' ? x.year >= 2015 && x.year <= 2019 : x.year === +y)).slice(0, 10);
+  }
+  if (state.cat === 'České') return list.filter((x) => (state.era === 'old' ? x.year < 2020 : x.year >= 2020));
+  return list;
+}
+
+const card = (x, i) => btn('open', i, 'card g', `${poster(x, 'w342')}<span class="tag"><span class="no">${i + 1}</span><span class="name">${esc(title(x))}</span></span><span class="pct">${x.rating} %</span>`, x.imdb);
+const message = () => `<div class="msg">${failed ? (li() ? 'Data could not be loaded. Check the internet connection.' : 'Data se nepodařilo načíst. Zkontrolujte internet.') + '<br><br>' + btn('retry', '', 'g pill', li() ? 'Try again' : 'Zkusit znovu') : !list ? (li() ? 'Loading…' : 'Načítám…') : (li() ? 'Nothing here yet.' : 'Tady zatím nic není.')}</div>`;
+const flagButton = () => btn('lang', '', 'g flag', FLAGS[li()]);
+const clock = () => new Date().toLocaleTimeString(li() ? 'en-GB' : 'cs-CZ', { hour: '2-digit', minute: '2-digit' });
+
+const screens = {
+  home() {
+    const concert = state.type === 'concert';
+    visible = filtered();
+    const today = new Date().toLocaleDateString(li() ? 'en-GB' : 'cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' });
+    const types = [['movie', 'films'], ['tv', 'series'], ['concert', 'concerts']].map((t) => btn('type', t[0], 'g type' + (state.type === t[0] ? ' on' : ''), tr(t[1]))).join('');
+    const cats = (concert ? GIGS : MAIN).map((c) => btn('cat', c[0], 'g cat' + (state.cat === c[0] ? ' on' : ''), icon(c, 32) + `<span>${esc(nm(c[0]))}</span>`)).join('');
+    const eras = state.cat === 'České' ? btn('era', 'new', 'g pill' + (state.era === 'new' ? ' on' : ''), (li() ? 'Since 2020' : 'Od roku 2020')) + btn('era', 'old', 'g pill' + (state.era === 'old' ? ' on' : ''), tr('older')) : '';
+    const up = update ? btn('update', '', 'g pill on', (li() ? 'New update ' : 'Nová aktualizace ') + esc(update.name)) : '';
+    return `<div class="row"><div class="clock" id="clock">${clock()}</div>${types}<div class="push"></div><div class="date">${today}</div>${flagButton()}</div>
+<div class="cats">${cats}${btn('all', '', 'g cat', concert ? tr('allG') : tr('allC'))}</div>
+<div class="row"><h2 style="font-size:46px">${tr('best')} · ${esc(nm(state.cat))}</h2><div class="push"></div>${up}${eras}${btn('year', '', 'g pill', tr('year'))}</div>
+<div class="scroll">${visible.length ? `<div class="grid" id="grid">${visible.slice(0, state.count).map(card).join('')}</div>
+<p class="foot" style="padding-top:30px">Data a plakáty: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.${native ? ' · v' + esc(native.versionName()) : ''}</p>` : message()}</div>`;
+  },
+  category() {
+    visible = filtered();
+    const years = [];
+    for (let y = NOW; y >= 2020; y--) years.push([String(y), String(y)]);
+    years.push(['mid', '2015–2019']);
+    if (state.cat === 'České' || state.type === 'concert') years.push(['old', tr('older')]);
+    years.push(['all', tr('allY')]);
+    const c = find(state.cat);
+    return `<div class="row">${btn('back', '', 'g pill', tr('back'))}${icon(c, 54)}<h1 style="font-size:56px">${esc(nm(state.cat))} · top 10</h1><div class="push"></div>${flagButton()}</div>
+<div class="row" style="gap:14px">${years.map((y) => btn('setyear', y[0], 'g pill' + (state.year === y[0] ? ' on' : ''), y[1])).join('')}</div>
+<div class="scroll">${visible.length ? `<div class="grid">${visible.map(card).join('')}</div>` : message()}</div>`;
+  },
+  detail() {
+    const x = state.item;
+    const len = [];
+    if (state.type === 'tv' && x.seasons) len.push(`${x.seasons} ${li() ? (x.seasons === 1 ? 'season' : 'seasons') : (x.seasons === 1 ? 'řada' : x.seasons < 5 ? 'řady' : 'řad')}`);
+    if (x.minutes) len.push(x.minutes >= 60 ? `${Math.floor(x.minutes / 60)} h ${x.minutes % 60} min` : `${x.minutes} min`);
+    const first = (li() ? x.plotEn : x.plotCs) || x.plotEn || x.plotCs || (li() ? 'No description.' : 'Popisek zatím chybí.');
+    const other = li() ? x.plotCs : (x.plotCs ? x.plotEn : '');
+    return `<div class="row">${btn('back', '', 'g pill', tr('back'))}<div class="push"></div>${flagButton()}</div>
+<div class="detail"><div class="big g">${poster(x, 'w780')}<span class="pct">${x.rating} %</span></div>
+<div class="info"><div><h1>${esc(title(x))}</h1><div class="meta">${esc(nm(state.cat))} · ${x.year}${len.length ? ` · ${tr('length')}: <b>${len.join(' · ')}</b>` : ''}</div></div>
+<div class="g box"><p>${esc(first)}</p></div>
+${other ? `<div class="g box second"><h2>${li() ? 'Česky' : 'English'}</h2><p>${esc(other)}</p></div>` : ''}
+${btn('stremio', '', 'g open', tr('open'))}</div></div>`;
+  },
+  all() {
+    const concert = state.type === 'concert';
+    const items = concert ? GIGS.concat(EXTRA) : names.map(find);
+    return `<div class="row">${btn('back', '', 'g pill', tr('back'))}<h1 style="font-size:46px">${concert ? tr('allG') : tr('allC')}</h1></div>
+<div class="all">${items.map((c) => btn('pick', c[0], 'g cat', icon(c, 46) + `<span>${esc(nm(c[0]))}</span>`)).join('')}</div>`;
+  },
+};
+
+function render(focusId) {
+  const app = document.getElementById('app');
+  const active = focusId || (document.activeElement && document.activeElement.dataset.id);
+  const old = app.querySelector('.scroll');
+  const top = old ? old.scrollTop : 0;
+  app.innerHTML = screens[state.screen]();
+  const scroll = app.querySelector('.scroll');
+  if (scroll) scroll.scrollTop = top;
+  const target = (active && app.querySelector(`[data-id="${CSS.escape(active)}"]`)) || app.querySelector('.card, .open, .cat.on, button');
+  if (target) target.focus({ preventScroll: true });
+}
+
+function more() {
+  const grid = document.getElementById('grid');
+  if (!grid || state.screen !== 'home' || state.count >= visible.length) return;
+  const from = state.count;
+  state.count += 18;
+  grid.insertAdjacentHTML('beforeend', visible.slice(from, state.count).map((x, i) => card(x, from + i)).join(''));
+}
+
+function go(screen) { state.back.push({ screen: state.screen, focus: document.activeElement.dataset.id, count: state.count }); state.screen = screen; }
+window.goBack = function () {
+  const prev = state.back.pop();
+  if (!prev) return false;
+  state.screen = prev.screen; state.count = prev.count;
+  if (state.screen !== 'detail') fetchList();
+  render(prev.focus);
+  return true;
+};
+window.toast = function (text) {
+  const t = document.getElementById('toast');
+  t.textContent = text; t.hidden = !text;
+  clearTimeout(t.timer);
+  t.timer = setTimeout(() => { t.hidden = true; }, 8000);
+};
+
+const actions = {
+  type(v) { state.type = v; state.cat = v === 'concert' ? 'Rock' : 'Akční'; state.count = 18; fetchList(); },
+  cat(v) { state.cat = v; state.count = 18; state.era = 'new'; fetchList(); },
+  pick(v) { state.cat = v; state.count = 18; state.era = 'new'; state.year = 'all'; fetchList(); go('category'); },
+  era(v) { state.era = v; state.count = 18; },
+  year() { state.year = String(NOW); go('category'); },
+  setyear(v) { state.year = v; },
+  all() { go('all'); },
+  open(i) { state.item = visible[+i]; go('detail'); },
+  lang() { state.lang = li() ? 'cs' : 'en'; save('lang', state.lang); },
+  retry() { fetchList(); },
+};
+
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'back') return void window.goBack();
+  if (act === 'update') { if (native) native.install(BASE + update.apk, update.sha256); return; }
+  if (act === 'stremio') {
+    const x = state.item;
+    const url = state.type === 'tv' ? `stremio:///detail/series/${x.imdb}` : `stremio:///detail/movie/${x.imdb}/${x.imdb}`;
+    if (native) native.open(url); else window.toast(url);
+    return;
+  }
+  actions[act](b.dataset.arg);
+  render(act === 'open' ? 'stremio:' : act === 'all' || act === 'pick' || act === 'year' ? null : b.dataset.id);
+});
+
+/* ovládání šipkami na ovladači: nejbližší tlačítko v daném směru */
+document.addEventListener('keydown', (e) => {
+  const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!dir) return;
+  e.preventDefault();
+  const current = document.activeElement;
+  if (!current || current.tagName !== 'BUTTON') { const b = document.querySelector('button'); if (b) b.focus(); return; }
+  if (dir[1] > 0 && current.classList.contains('card')) more();
+  const a = current.getBoundingClientRect();
+  let best = null, score = Infinity;
+  for (const b of document.querySelectorAll('button')) {
+    if (b === current) continue;
+    const r = b.getBoundingClientRect();
+    const dx = r.x + r.width / 2 - a.x - a.width / 2, dy = r.y + r.height / 2 - a.y - a.height / 2;
+    const along = dx * dir[0] + dy * dir[1];
+    if (along <= 0) continue;
+    if (dir[0] && Math.abs(dy) > a.height / 2) continue;
+    if (dir[1] && (r.top + r.height / 2 - (a.top + a.height / 2)) * dir[1] < a.height / 3) continue;
+    const s = along + Math.abs(dir[0] ? dy : dx) * (dir[0] ? 3 : 0.3);
+    if (s < score) { score = s; best = b; }
+  }
+  if (best) {
+    best.focus({ preventScroll: true });
+    if (best.classList.contains('card')) best.scrollIntoView({ block: 'nearest' });
+    else { const s = document.querySelector('.scroll'); if (s && !s.contains(best)) s.scrollTop = 0; }
+  }
+});
+
+function checkUpdate() {
+  if (!native) return;
+  fetch(BASE + 'app/version.json', { cache: 'no-store' }).then((r) => r.json()).then((v) => {
+    if (v.code > native.versionCode()) { update = v; if (state.screen === 'home') render(); }
+  }).catch(() => {});
+}
+
+setInterval(() => { const c = document.getElementById('clock'); if (c) c.textContent = clock(); }, 10000);
+fetchList();
+render();
+checkUpdate();
