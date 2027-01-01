@@ -1,6 +1,6 @@
 @font-face{font-family:Outfit;src:url(outfit-latin-wght-normal.woff2);font-weight:100 900;unicode-range:U+0000-00FF,U+2000-206F}
 @font-face{font-family:Outfit;src:url(outfit-latin-ext-wght-normal.woff2);font-weight:100 900;unicode-range:U+0100-024F,U+1E00-1EFF}
-body{margin:0;width:1920px;height:1080px;overflow:hidden;color:#fff;font-family:Outfit,sans-serif;background:linear-gradient(180deg,rgba(10,6,24,.08),rgba(10,6,24,.3)),linear-gradient(160deg,#e40303 0 16.6%,#ff7a00 16.6% 33.3%,#f2c200 33.3% 50%,#00953a 50% 66.6%,#1a55f0 66.6% 83.3%,#8a12a8 83.3% 100%)}
+body{margin:0;width:1920px;height:1080px;overflow:hidden;color:#fff;font-family:Outfit,sans-serif;background:radial-gradient(900px 650px at 0% 0%,rgba(228,3,3,.34),transparent 72%),radial-gradient(800px 600px at 45% -8%,rgba(255,140,0,.22),transparent 72%),radial-gradient(900px 700px at 100% 4%,rgba(242,194,0,.2),transparent 72%),radial-gradient(900px 750px at 100% 100%,rgba(0,149,58,.26),transparent 72%),radial-gradient(900px 700px at 48% 112%,rgba(26,85,240,.34),transparent 72%),radial-gradient(900px 750px at 0% 100%,rgba(138,18,168,.42),transparent 72%),#0d0a1a}
 #app{box-sizing:border-box;width:1920px;height:1080px;padding:40px 64px;display:flex;flex-direction:column;gap:18px;overflow:hidden}
 h1,h2,p{margin:0}
 /* bez backdrop-filter: na televizích by zpomaloval ovládání */
