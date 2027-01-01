@@ -3,7 +3,11 @@
 const GT_SITE = 'https://www.gaytitulky.info';
 const GT_PAUSE = 5000; // jedna stránka za 5 s, ať web nezatěžujeme
 const gt = { items: {}, page: 1, done: 0, busy: false };
-try { Object.assign(gt, JSON.parse(localStorage.getItem('gt') || '{}'), { busy: false }); } catch (e) {}
+const GT_VERSION = 2;
+try {
+  const saved = JSON.parse(localStorage.getItem('gt') || '{}');
+  if (saved.v === GT_VERSION) Object.assign(gt, saved, { busy: false });
+} catch (e) {}
 
 function gtParse(html) {
   const doc = new DOMParser().parseFromString(html, 'text/html');
@@ -21,8 +25,11 @@ function gtParse(html) {
     const name = m[1].trim();
     const rating = box.querySelector('[title="Hodnocení uživatele"]');
     const score = (rating ? rating.textContent : '').match(/(\d+[.,]\d)\s*\((\d+)\)/);
-    const img = [...box.querySelectorAll('img')].find((x) => (x.getAttribute('alt') || '').trim() === name);
-    const src = img ? new URL(img.getAttribute('data-src') || img.getAttribute('src') || '', GT_SITE).href : '';
+    // plakát je v jiném sloupci než popis a načítá se až dodatečně (data-jr-src)
+    const href = a.getAttribute('href');
+    const img = [...doc.querySelectorAll('a img')].find((x) => x.closest('a').getAttribute('href') === href);
+    const raw = img ? img.getAttribute('data-jr-src') || img.getAttribute('data-src') || img.getAttribute('src') || '' : '';
+    const src = raw && !raw.startsWith('data:') ? new URL(raw, GT_SITE).href : '';
     const gay = (tags('mira')[0] || '').match(/\d+/);
     out.push({
       link: a.getAttribute('href'), name, year: +m[2],
@@ -49,7 +56,7 @@ function gtFind(x) {
   return null;
 }
 
-function gtSave() { try { localStorage.setItem('gt', JSON.stringify({ items: gt.items, page: gt.page, done: gt.done })); } catch (e) {} }
+function gtSave() { try { localStorage.setItem('gt', JSON.stringify({ v: GT_VERSION, items: gt.items, page: gt.page, done: gt.done })); } catch (e) {} }
 function gtStart() {
   if (!window.Native || gt.busy) return;
   if (gt.done && Date.now() - gt.done < 30 * 86400000) return;

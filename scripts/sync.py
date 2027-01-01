@@ -35,11 +35,35 @@ def get(path, **params):
 CATEGORIES = {
     "Vše": (None, None, None), "Romantika": (10749, None, None), "Komedie": (35, 35, None),
     "Drama": (18, 18, None), "Dospívání": (None, None, "coming of age"), "Coming out": (None, None, "coming out"),
-    "Thriller": (53, None, None), "České": (None, None, None), "Dokumentární": (99, 99, None),
+    "Medvědi": (None, None, None), "Thriller": (53, None, None), "České": (None, None, None), "Dokumentární": (99, 99, None),
     "Životopisný": (None, None, "biography"), "Historický": (36, None, None), "Fantasy": (14, 10765, None),
     "Sci-Fi": (878, 10765, None), "Horor": (27, None, None), "Krimi": (80, 80, None), "Hudební": (10402, None, None),
     "Animovaný": (16, 16, None), "Rodinný": (10751, 10751, None), "Dobrodružný": (12, 10759, None),
 }
+
+# filmy o medvědech a daddies (jen o dospělých): štítky a ručně vybrané tituly, které štítek mít nemusí
+BEAR_WORDS = ["gay bear", "bear community", "bear culture", "daddy bear"]
+BEAR_TITLES = {"movie": [("BearCity", 2010), ("BearCity 2: The Proposal", 2012), ("BearCity 3", 2016),
+                         ("Bear Nation", 2010), ("Bear Creek", 2017), ("Chuecatown", 2007)],
+               "tv": [("Where the Bears Are", 2012)], "short": []}
+
+# sekce pro dospělé: nic o dětech a dospívajících
+NOT_BEARS = {"child", "childhood", "coming of age", "teenager", "teenage boy", "boy", "high school"}
+
+def is_bear(x, picked):
+    kw = set(x["_kw"])
+    if kw & NOT_BEARS or (x["o"] or "").lower() == "cachorro":
+        return False
+    return picked or bool(kw & {"gay theme", "gay bear"})
+
+def find_title(api, title, year):
+    field = "year" if api == "movie" else "first_air_date_year"
+    found = (get(f"/search/{api}", query=title, **{field: year}) or {}).get("results", [])
+    for x in found:
+        if title.lower() in ((x.get(k) or "").lower() for k in ("title", "name", "original_title", "original_name")):
+            return x["id"]
+    print("Nenalezena přesná shoda na TMDB:", title, year)
+    return None
 
 def slug(name):
     ascii_ = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
@@ -71,7 +95,12 @@ def queries(kind, name, keywords):
         base["with_runtime.gte"] = 1
     elif kind == "movie":
         base["with_runtime.gte"] = 41
-    if name == "České":
+    if name == "Medvědi":
+        bears = [str(keywords[w]) for w in BEAR_WORDS if keywords.get(w)]
+        if not bears:
+            return []
+        base.update({"vote_count.gte": 0, "with_keywords": "|".join(bears)})
+    elif name == "České":
         base.update({"vote_count.gte": 0, "with_origin_country": "CZ|XC"})
     elif genre:
         base["with_genres"] = genre
@@ -123,7 +152,7 @@ def write(path, items):
 def main(out="data"):
     if not KEY:
         sys.exit("Chybí TMDB_API_KEY.")
-    words = {c[2] for c in CATEGORIES.values() if c[2]} | {"gay theme"}
+    words = {c[2] for c in CATEGORIES.values() if c[2]} | {"gay theme"} | set(BEAR_WORDS)
     keywords = {w: keyword_id(w) for w in sorted(words)}
     if not keywords["gay theme"]:
         sys.exit("TMDB nenašlo štítek gay theme.")
@@ -134,12 +163,21 @@ def main(out="data"):
             lists = {}
             for name in CATEGORIES:
                 found = pool.map(lambda q: discover(api, q, PER_YEAR), queries(kind, name, keywords))
-                lists[name] = list(dict.fromkeys(i for ids in found for i in ids))
+                ids = [i for part in found for i in part]
+                if name == "Medvědi":
+                    ids += [i for i in (find_title(api, *t) for t in BEAR_TITLES[kind]) if i]
+                    print("Štítky pro medvědy:", [w for w in BEAR_WORDS if keywords.get(w)])
+                lists[name] = list(dict.fromkeys(ids))
+                if name == "Medvědi":
+                    picked = set(ids[sum(map(len, found)):])
             unique = list(dict.fromkeys(i for ids in lists.values() for i in ids))
             print(f"{kind}: stahuji podrobnosti k {len(unique)} titulům", flush=True)
             details = dict(zip(unique, pool.map(lambda i: detail(api, i), unique)))
             for name, ids in lists.items():
                 items = [details[i] for i in ids if details[i]]
+                if name == "Medvědi":
+                    items = [details[i] for i in ids if details[i] and is_bear(details[i], i in picked)]
+                    print("Medvědi:", ", ".join(f"{x['en']} ({x['year']})" for x in items))
                 write(f"{out}/{kind}/{slug(name)}.json", items)
                 counts[f"{kind}/{name}"] = len(items)
     with open(f"{out}/version.json", "w", encoding="utf-8") as f:

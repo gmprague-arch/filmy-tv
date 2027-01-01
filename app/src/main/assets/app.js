@@ -2,8 +2,8 @@
 const native = window.Native || null;
 // webová verze leží na stejném webu ve složce web/, data bere o úroveň výš
 const BASE = window.DATA_BASE || (native ? 'https://gmprague-arch.github.io/filmy-tv/' : '../');
-const MAIN = [['Vše','rainbow','#ffffff'],['Romantika','heart','#ff7ba9'],['Komedie','smile','#ffd75e'],['Drama','mask','#c9a6ff'],['Dospívání','star','#8be08b'],['Coming out','wand','#6fd3ff'],['Thriller','eye','#cfd6ea'],['České','flag','#ff8f8f']];
-const MORE = [['Dobrodružný','compass','#ffb86b'],['Dokumentární','camera','#9fd8c8'],['Drama','mask','#c9a6ff'],['Fantasy','wand','#f0a6ff'],['Historický','column','#d9c29a'],['Horor','ghost','#cfd6ea'],['Hudební','note','#7fe0e8'],['Katastrofický','wave','#6fb6ff'],['Krimi','search','#ff9d9d'],['Muzikál','mic','#ffa8d8'],['Mysteriózní','question','#a9b4ff'],['Pohádka','crown','#ffd75e'],['Psychologický','spiral','#b8e986'],['Rodinný','home','#ffc28a'],['Sportovní','cup','#ffe27a'],['Válečný','shield','#b7c98f'],['Western','star','#e8b070'],['Životopisný','person','#a8d0ff'],['Krátkometrážní','timer','#8fe3b0']];
+const MAIN = [['Vše','rainbow','#ffffff'],['Romantika','heart','#ff7ba9'],['Komedie','smile','#ffd75e'],['Drama','mask','#c9a6ff'],['Dospívání','star','#8be08b'],['Coming out','wand','#6fd3ff'],['Medvědi','cat','#d9a066'],['České','flag','#ff8f8f']];
+const MORE = [['Thriller','eye','#cfd6ea'],['Dobrodružný','compass','#ffb86b'],['Dokumentární','camera','#9fd8c8'],['Drama','mask','#c9a6ff'],['Fantasy','wand','#f0a6ff'],['Historický','column','#d9c29a'],['Horor','ghost','#cfd6ea'],['Hudební','note','#7fe0e8'],['Katastrofický','wave','#6fb6ff'],['Krimi','search','#ff9d9d'],['Muzikál','mic','#ffa8d8'],['Mysteriózní','question','#a9b4ff'],['Pohádka','crown','#ffd75e'],['Psychologický','spiral','#b8e986'],['Rodinný','home','#ffc28a'],['Sportovní','cup','#ffe27a'],['Válečný','shield','#b7c98f'],['Western','star','#e8b070'],['Životopisný','person','#a8d0ff'],['Krátkometrážní','timer','#8fe3b0']];
 const find = (n) => MAIN.concat(MORE).find((m) => m[0] === n) || [n, 'film', '#8fd0ff'];
 const NOW = new Date().getFullYear();
 const state = { lang: load('lang', 'cs'), screen: 'home', type: 'movie', cat: 'Vše', era: 'new', year: String(NOW), item: null, count: 18, back: [] };
@@ -29,12 +29,13 @@ const FLAGS = [
   '<svg width="56" height="38" viewBox="0 0 60 40"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="14"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="8"/></svg>'];
 const btn = (act, arg, cls, html, id) => `<button class="${cls}" data-act="${act}" data-arg="${esc(arg)}" data-id="${esc(id || act + ':' + arg)}">${html}</button>`;
 
-const GT_CATS = { Romantika: 'Romantický', Komedie: 'Komedie', Drama: 'Drama', 'Coming out': 'Coming out', Thriller: 'Thriller', 'Dokumentární': 'Dokument', 'Životopisný': 'Biografie', 'Historický': 'Historický', 'Sci-Fi': 'Sci-Fi', Horor: 'Horor', Krimi: 'Krimi', 'Hudební': 'Hudební / Muzikál', 'Animovaný': 'Animovaný / Manga' };
+const GT_CATS = { Romantika: 'Romantický', Komedie: 'Komedie', Drama: 'Drama', 'Coming out': 'Coming out', Thriller: 'Thriller', 'Medvědi': 'Medvědi', 'Dokumentární': 'Dokument', 'Životopisný': 'Biografie', 'Historický': 'Historický', 'Sci-Fi': 'Sci-Fi', Horor: 'Horor', Krimi: 'Krimi', 'Hudební': 'Hudební / Muzikál', 'Animovaný': 'Animovaný / Manga' };
 function gtList() {
   return Object.values(gt.items).filter((g) => {
     if (state.cat === 'Vše') return true;
     if (state.cat === 'České') return g.loc.includes('Český film');
     if (state.cat === 'Dospívání') return g.themes.includes('Škola');
+    if (state.cat === 'Medvědi' && g.themes.includes('Škola')) return false;
     const want = GT_CATS[state.cat];
     return !!want && (g.genres.includes(want) || g.themes.includes(want));
   }).map((g) => ({ gt: g, imdb: 'gt:' + g.link, cs: g.name, en: g.name, year: g.year, rating: g.rating, votes: g.votes, poster: g.img }))
