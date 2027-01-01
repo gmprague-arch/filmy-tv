@@ -147,4 +147,4 @@ def main(out="data"):
     print(json.dumps(counts, ensure_ascii=False, indent=1))
 
 if __name__ == "__main__":
-    main()
+    main(*sys.argv[1:2])
