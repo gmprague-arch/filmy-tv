@@ -1,13 +1,11 @@
 'use strict';
 const BASE = window.DATA_BASE || 'https://gmprague-arch.github.io/filmy-tv/';
 const native = window.Native || null;
-const MAIN = [['České','flag','#ff8f8f'],['Akční','boom','#ff8a5c'],['Komedie','smile','#ffd75e'],['Romantika','heart','#ff7ba9'],['Thriller','eye','#b9c2dd'],['Sci-Fi','rocket','#6fd3ff'],['Animovaný','cat','#8be08b'],['LGBT','rainbow','#d7a6ff']];
-const GIGS = [['Rock','guitar','#ff8a5c'],['Pop','mic','#ff7ba9'],['Metal','bolt','#cfd6ea'],['Hip-hop','head','#ffd75e'],['Elektronická','wave2','#6fd3ff'],['Klasika','note','#d9c29a'],['Jazz','disc','#8be08b']];
-const EXTRA = [['Punk','bolt','#ff9d9d'],['Blues','guitar','#6fb6ff'],['Folk','guitar','#b7c98f'],['Country','star','#e8b070']];
+const MAIN = [['Vše','rainbow','#ffffff'],['Romantika','heart','#ff7ba9'],['Komedie','smile','#ffd75e'],['Drama','mask','#c9a6ff'],['Dospívání','star','#8be08b'],['Coming out','wand','#6fd3ff'],['Thriller','eye','#cfd6ea'],['České','flag','#ff8f8f']];
 const MORE = [['Dobrodružný','compass','#ffb86b'],['Dokumentární','camera','#9fd8c8'],['Drama','mask','#c9a6ff'],['Fantasy','wand','#f0a6ff'],['Historický','column','#d9c29a'],['Horor','ghost','#cfd6ea'],['Hudební','note','#7fe0e8'],['Katastrofický','wave','#6fb6ff'],['Krimi','search','#ff9d9d'],['Muzikál','mic','#ffa8d8'],['Mysteriózní','question','#a9b4ff'],['Pohádka','crown','#ffd75e'],['Psychologický','spiral','#b8e986'],['Rodinný','home','#ffc28a'],['Sportovní','cup','#ffe27a'],['Válečný','shield','#b7c98f'],['Western','star','#e8b070'],['Životopisný','person','#a8d0ff'],['Krátkometrážní','timer','#8fe3b0']];
-const find = (n) => MAIN.concat(GIGS, EXTRA, MORE).find((m) => m[0] === n) || [n, 'film', '#8fd0ff'];
+const find = (n) => MAIN.concat(MORE).find((m) => m[0] === n) || [n, 'film', '#8fd0ff'];
 const NOW = new Date().getFullYear();
-const state = { lang: load('lang', 'cs'), screen: 'home', type: 'movie', cat: 'Akční', era: 'new', year: String(NOW), item: null, count: 18, back: [] };
+const state = { lang: load('lang', 'cs'), screen: 'home', type: 'movie', cat: 'Vše', era: 'new', year: String(NOW), item: null, count: 18, back: [] };
 const cache = {};
 let list = null, failed = false, update = null, visible = [];
 
@@ -19,15 +17,32 @@ const nm = (n) => (NAMES[n] ? NAMES[n][li()] : n);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const slug = (n) => n.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(' ').join('-');
 const icon = (c, size) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="${c[2]}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${I[c[1]]}"/></svg>`;
-const poster = (x, w) => (x.poster ? `<img loading="lazy" alt="" src="${window.POSTER_BASE || 'https://image.tmdb.org/t/p/'}${w}${esc(x.poster)}">` : '');
+const poster = (x, w) => (x.poster ? `<img loading="lazy" alt="" src="${x.gt ? '' : (window.POSTER_BASE || 'https://image.tmdb.org/t/p/') + w}${esc(x.poster)}">` : '');
+const site = (x) => x.gt || gtFind(x);
+const heart = '<i>♥</i> ';
+const pct = (x) => (x.rating ? `<span class="pct">${heart}${x.rating} %</span>` : '');
+const subs = (x) => { const g = site(x); return g && g.loc.some((l) => /^Česk/.test(l)) ? `<span class="cz">${li() ? 'Czech' : 'CZ'} ${g.loc.includes('České titulky') ? (li() ? 'subtitles' : 'titulky') : g.loc.includes('Český dabing') ? (li() ? 'dubbing' : 'dabing') : (li() ? 'film' : 'film')}</span>` : ''; };
 const title = (x) => (li() ? x.en : x.cs);
 const FLAGS = [
   '<svg width="56" height="38" viewBox="0 0 60 40"><rect width="60" height="20" fill="#fff"/><rect y="20" width="60" height="20" fill="#d7141a"/><path d="M0 0L30 20L0 40Z" fill="#11457e"/></svg>',
   '<svg width="56" height="38" viewBox="0 0 60 40"><rect width="60" height="40" fill="#012169"/><path d="M0 0L60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0L60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0V40M0 20H60" stroke="#fff" stroke-width="14"/><path d="M30 0V40M0 20H60" stroke="#c8102e" stroke-width="8"/></svg>'];
 const btn = (act, arg, cls, html, id) => `<button class="${cls}" data-act="${act}" data-arg="${esc(arg)}" data-id="${esc(id || act + ':' + arg)}">${html}</button>`;
 
+const GT_CATS = { Romantika: 'Romantický', Komedie: 'Komedie', Drama: 'Drama', 'Coming out': 'Coming out', Thriller: 'Thriller', 'Dokumentární': 'Dokument', 'Životopisný': 'Biografie', 'Historický': 'Historický', 'Sci-Fi': 'Sci-Fi', Horor: 'Horor', Krimi: 'Krimi', 'Hudební': 'Hudební / Muzikál', 'Animovaný': 'Animovaný / Manga' };
+function gtList() {
+  return Object.values(gt.items).filter((g) => {
+    if (state.cat === 'Vše') return true;
+    if (state.cat === 'České') return g.loc.includes('Český film');
+    if (state.cat === 'Dospívání') return g.themes.includes('Škola');
+    const want = GT_CATS[state.cat];
+    return !!want && (g.genres.includes(want) || g.themes.includes(want));
+  }).map((g) => ({ gt: g, imdb: 'gt:' + g.link, cs: g.name, en: g.name, year: g.year, rating: g.rating, votes: g.votes, poster: g.img }))
+    .sort((a, b) => (b.rating * b.votes + 650) / (b.votes + 10) - (a.rating * a.votes + 650) / (a.votes + 10) || b.year - a.year);
+}
+
 function fetchList() {
-  const path = state.type === 'concert' ? `data/concerts/${slug(state.cat)}.json` : `data/${state.type}/${slug(state.cat)}.json`;
+  if (state.type === 'gt') { list = gtList(); failed = false; return; }
+  const path = `data/${state.type}/${slug(state.cat)}.json`;
   list = cache[path] || null; failed = false;
   if (list) return;
   fetch(BASE + path).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
@@ -37,31 +52,28 @@ function fetchList() {
 
 function filtered() {
   if (!list) return [];
-  if (state.screen === 'category') {
-    const y = state.year;
-    return list.filter((x) => y === 'all' || (y === 'old' ? x.year < 2015 : y === 'mid' ? x.year >= 2015 && x.year <= 2019 : x.year === +y)).slice(0, 10);
-  }
+  const y = state.year;
+  if (state.screen === 'category') return list.filter((x) => y === 'all' || (y === 'old' ? x.year < 2015 : y === 'mid' ? x.year >= 2015 && x.year <= 2019 : x.year === +y)).slice(0, 10);
   if (state.cat === 'České') return list.filter((x) => (state.era === 'old' ? x.year < 2020 : x.year >= 2020));
   return list;
 }
 
-const card = (x, i) => btn('open', i, 'card g', `${poster(x, 'w342')}<span class="tag"><span class="no">${i + 1}</span><span class="name">${esc(title(x))}</span></span><span class="pct">${x.rating} %</span>`, x.imdb);
-const message = () => `<div class="msg">${failed ? (li() ? 'Data could not be loaded. Check the internet connection.' : 'Data se nepodařilo načíst. Zkontrolujte internet.') + '<br><br>' + btn('retry', '', 'g pill', li() ? 'Try again' : 'Zkusit znovu') : !list ? (li() ? 'Loading…' : 'Načítám…') : (li() ? 'Nothing here yet.' : 'Tady zatím nic není.')}</div>`;
+const card = (x, i) => btn('open', i, 'card g', `${poster(x, 'w342')}<span class="tag"><span class="no">${i + 1}</span><span class="name">${esc(title(x))}</span></span>${subs(x)}${pct(x)}`, x.imdb);
+const message = () => `<div class="msg">${failed ? (li() ? 'Data could not be loaded. Check the internet connection.' : 'Data se nepodařilo načíst. Zkontrolujte internet.') + '<br><br>' + btn('retry', '', 'g pill', li() ? 'Try again' : 'Zkusit znovu') : !list ? (li() ? 'Loading…' : 'Načítám…') : (state.type === 'gt' && gt.busy ? (li() ? 'Reading gaytitulky…' : 'Načítám z gaytitulky…') : li() ? 'Nothing here yet.' : 'Tady zatím nic není.')}</div>`;
 const flagButton = () => btn('lang', '', 'g flag', FLAGS[li()]);
 const clock = () => new Date().toLocaleTimeString(li() ? 'en-GB' : 'cs-CZ', { hour: '2-digit', minute: '2-digit' });
 
 const screens = {
   home() {
-    const concert = state.type === 'concert';
     visible = filtered();
     const today = new Date().toLocaleDateString(li() ? 'en-GB' : 'cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' });
-    const types = [['movie', 'films'], ['tv', 'series'], ['concert', 'concerts']].map((t) => btn('type', t[0], 'g type' + (state.type === t[0] ? ' on' : ''), tr(t[1]))).join('');
-    const cats = (concert ? GIGS : MAIN).map((c) => btn('cat', c[0], 'g cat' + (state.cat === c[0] ? ' on' : ''), icon(c, 32) + `<span>${esc(nm(c[0]))}</span>`)).join('');
+    const types = [['movie', tr('films')], ['tv', tr('series')], ['short', li() ? 'Shorts' : 'Krátké'], ['gt', 'Gaytitulky']].map((t) => btn('type', t[0], 'g type' + (state.type === t[0] ? ' on' : ''), t[1])).join('');
+    const cats = MAIN.map((c) => btn('cat', c[0], 'g cat' + (state.cat === c[0] ? ' on' : ''), icon(c, 32) + `<span>${esc(nm(c[0]))}</span>`)).join('');
     const eras = state.cat === 'České' ? btn('era', 'new', 'g pill' + (state.era === 'new' ? ' on' : ''), (li() ? 'Since 2020' : 'Od roku 2020')) + btn('era', 'old', 'g pill' + (state.era === 'old' ? ' on' : ''), tr('older')) : '';
     const up = update ? btn('update', '', 'g pill on', (li() ? 'New update ' : 'Nová aktualizace ') + esc(update.name)) : '';
-    return `<div class="row"><div class="clock" id="clock">${clock()}</div>${types}<div class="push"></div><div class="date">${today}</div>${flagButton()}</div>
-<div class="cats">${cats}${btn('all', '', 'g cat', concert ? tr('allG') : tr('allC'))}</div>
-<div class="row"><h2 style="font-size:46px">${tr('best')} · ${esc(nm(state.cat))}</h2><div class="push"></div>${up}${eras}${btn('year', '', 'g pill', tr('year'))}</div>
+    return `<div class="row">${PRIDE_FLAG}<div class="clock" id="clock">${clock()}</div>${types}<div class="push"></div><div class="date">${today}</div>${flagButton()}</div>
+<div class="cats">${cats}${btn('all', '', 'g cat', tr('allC'))}</div>
+<div class="row"><h2 style="font-size:46px">${heart}${tr('best')} · ${esc(nm(state.cat))}</h2>${state.type === 'gt' && gt.busy ? `<span class="date">${Object.keys(gt.items).length} ${li() ? 'titles' : 'titulů'}…</span>` : ''}<div class="push"></div>${up}${eras}${btn('year', '', 'g pill', tr('year'))}</div>
 <div class="scroll">${visible.length ? `<div class="grid" id="grid">${visible.slice(0, state.count).map(card).join('')}</div>
 <p class="foot" style="padding-top:30px">Data a plakáty: TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.${native ? ' · v' + esc(native.versionName()) : ''}</p>` : message()}</div>`;
   },
@@ -70,7 +82,7 @@ const screens = {
     const years = [];
     for (let y = NOW; y >= 2020; y--) years.push([String(y), String(y)]);
     years.push(['mid', '2015–2019']);
-    if (state.cat === 'České' || state.type === 'concert') years.push(['old', tr('older')]);
+    years.push(['old', tr('older')]);
     years.push(['all', tr('allY')]);
     const c = find(state.cat);
     return `<div class="row">${btn('back', '', 'g pill', tr('back'))}${icon(c, 54)}<h1 style="font-size:56px">${esc(nm(state.cat))} · top 10</h1><div class="push"></div>${flagButton()}</div>
@@ -83,19 +95,20 @@ const screens = {
     if (state.type === 'tv' && x.seasons) len.push(`${x.seasons} ${li() ? (x.seasons === 1 ? 'season' : 'seasons') : (x.seasons === 1 ? 'řada' : x.seasons < 5 ? 'řady' : 'řad')}`);
     if (x.minutes) len.push(x.minutes >= 60 ? `${Math.floor(x.minutes / 60)} h ${x.minutes % 60} min` : `${x.minutes} min`);
     const first = (li() ? x.plotEn : x.plotCs) || x.plotEn || x.plotCs || (li() ? 'No description.' : 'Popisek zatím chybí.');
-    const other = li() ? x.plotCs : (x.plotCs ? x.plotEn : '');
+    const other = x.gt ? '' : li() ? x.plotCs : (x.plotCs ? x.plotEn : '');
+    const g = site(x);
+    const info = g ? `<div class="g box"><h2>gaytitulky.info</h2><p>${[g.loc.join(', '), g.gay ? (li() ? 'Gay content ' : 'Míra gay obsahu ') + g.gay + ' %' : '', g.votes ? (li() ? 'Rating ' : 'Hodnocení ') + g.rating + ' % (' + g.votes + ')' : '', g.genres.concat(g.themes).join(', ')].filter(Boolean).map(esc).join('<br>')}</p></div>` : '';
     return `<div class="row">${btn('back', '', 'g pill', tr('back'))}<div class="push"></div>${flagButton()}</div>
-<div class="detail"><div class="big g">${poster(x, 'w780')}<span class="pct">${x.rating} %</span></div>
+<div class="detail"><div class="big g">${poster(x, 'w780')}${pct(x)}</div>
 <div class="info"><div><h1>${esc(title(x))}</h1><div class="meta">${esc(nm(state.cat))} · ${x.year}${len.length ? ` · ${tr('length')}: <b>${len.join(' · ')}</b>` : ''}</div></div>
-<div class="g box"><p>${esc(first)}</p></div>
+${x.gt ? '' : `<div class="g box"><p>${esc(first)}</p></div>`}
 ${other ? `<div class="g box second"><h2>${li() ? 'Česky' : 'English'}</h2><p>${esc(other)}</p></div>` : ''}
-${btn('stremio', '', 'g open', tr('open'))}</div></div>`;
+${info}
+${btn('stremio', '', 'g open', x.gt ? (li() ? 'Search in Stremio' : 'Hledat ve Stremiu') : tr('open'))}</div></div>`;
   },
   all() {
-    const concert = state.type === 'concert';
-    const items = concert ? GIGS.concat(EXTRA) : names.map(find);
-    return `<div class="row">${btn('back', '', 'g pill', tr('back'))}<h1 style="font-size:46px">${concert ? tr('allG') : tr('allC')}</h1></div>
-<div class="all">${items.map((c) => btn('pick', c[0], 'g cat', icon(c, 46) + `<span>${esc(nm(c[0]))}</span>`)).join('')}</div>`;
+    return `<div class="row">${btn('back', '', 'g pill', tr('back'))}<h1 style="font-size:46px">${tr('allC')}</h1></div>
+<div class="all">${names.map(find).map((c) => btn('pick', c[0], 'g cat', icon(c, 46) + `<span>${esc(nm(c[0]))}</span>`)).join('')}</div>`;
   },
 };
 
@@ -136,7 +149,7 @@ window.toast = function (text) {
 };
 
 const actions = {
-  type(v) { state.type = v; state.cat = v === 'concert' ? 'Rock' : 'Akční'; state.count = 18; fetchList(); },
+  type(v) { state.type = v; state.cat = 'Vše'; state.count = 18; fetchList(); },
   cat(v) { state.cat = v; state.count = 18; state.era = 'new'; fetchList(); },
   pick(v) { state.cat = v; state.count = 18; state.era = 'new'; state.year = 'all'; fetchList(); go('category'); },
   era(v) { state.era = v; state.count = 18; },
@@ -156,7 +169,7 @@ document.addEventListener('click', (e) => {
   if (act === 'update') { if (native) native.install(BASE + update.apk, update.sha256); return; }
   if (act === 'stremio') {
     const x = state.item;
-    const url = state.type === 'tv' ? `stremio:///detail/series/${x.imdb}` : `stremio:///detail/movie/${x.imdb}/${x.imdb}`;
+    const url = x.gt ? `stremio:///search?search=${encodeURIComponent(x.gt.name.split(' / ').pop())}` : state.type === 'tv' ? `stremio:///detail/series/${x.imdb}` : `stremio:///detail/movie/${x.imdb}/${x.imdb}`;
     if (native) native.open(url); else window.toast(url);
     return;
   }
@@ -199,6 +212,13 @@ function checkUpdate() {
   }).catch(() => {});
 }
 
+window.gtChanged = () => {
+  if (state.type !== 'gt' || state.screen !== 'home') return;
+  if (!list || !list.length || !gt.busy) { fetchList(); render(); } // jinak seznam pod rukama nepřeskládávat
+};
+window.gtError = (why) => window.toast(why === 'format' ? 'Gaytitulky: stránku se nepodařilo přečíst.' : 'Gaytitulky se teď nepodařilo načíst.');
+const PRIDE_FLAG = '<svg class="pride" width="150" height="100" viewBox="0 0 150 100">' + ['#e40303','#ff8c00','#ffed00','#00a03c','#2f6bff','#8a12a8'].map((c, i) => `<rect y="${i * 100 / 6}" width="150" height="17" fill="${c}"/>`).join('') + [[72,'#000'],[60,'#784f17'],[48,'#5bcefa'],[36,'#f5a9b8'],[24,'#fff']].map(([w, c]) => w >= 50 ? `<path d="M0 0H${w - 50}L${w} 50L${w - 50} 100H0Z" fill="${c}"/>` : `<path d="M0 ${50 - w}L${w} 50L0 ${50 + w}Z" fill="${c}"/>`).join('') + '</svg>';
+gtStart();
 setInterval(() => { const c = document.getElementById('clock'); if (c) c.textContent = clock(); }, 10000);
 fetchList();
 render();

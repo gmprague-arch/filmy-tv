@@ -18,6 +18,7 @@ import android.webkit.WebViewClient;
 
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -140,6 +141,32 @@ public class MainActivity extends Activity {
             } catch (Exception e) {
                 return null;
             }
+        }
+
+        /** Jedna stránka seznamu z gaytitulky.info; adresu skládá jen tato metoda. */
+        @JavascriptInterface
+        public void fetchPage(int page) {
+            if (page < 1 || page > 2000) return;
+            new Thread(() -> {
+                String html = "";
+                try {
+                    HttpURLConnection c = (HttpURLConnection) new URL(
+                            "https://www.gaytitulky.info/filmobanka/filmy-lokalizovane-do-cestiny?page=" + page).openConnection();
+                    c.setConnectTimeout(20000);
+                    c.setReadTimeout(30000);
+                    c.setRequestProperty("User-Agent", "DuhoveKino (osobni pouziti)");
+                    try (InputStream in = c.getInputStream()) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        byte[] buffer = new byte[16384];
+                        for (int n; (n = in.read(buffer)) > 0 && out.size() < 4_000_000; ) out.write(buffer, 0, n);
+                        html = out.toString("UTF-8");
+                    }
+                } catch (Exception e) {
+                    html = "";
+                }
+                String script = "window.gtPage(" + page + "," + JSONObject.quote(html) + ")";
+                runOnUiThread(() -> web.evaluateJavascript(script, null));
+            }).start();
         }
 
         @JavascriptInterface

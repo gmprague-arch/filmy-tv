@@ -31,22 +31,15 @@ def get(path, **params):
         time.sleep(2 ** attempt)
     raise RuntimeError("TMDB neodpovídá: " + path)
 
-# název v aplikaci: (žánr filmu, žánr seriálu, klíčové slovo)
+# vše má na TMDB štítek "gay theme"; název v aplikaci: (žánr filmu, žánr seriálu, další štítek)
 CATEGORIES = {
-    "Akční": (28, 10759, None), "Animovaný": (16, 16, None), "Dobrodružný": (12, 10759, None),
-    "Dokumentární": (99, 99, None), "Drama": (18, 18, None), "Fantasy": (14, 10765, None),
-    "Historický": (36, None, "history"), "Horor": (27, None, "horror"), "Hudební": (10402, None, "music"),
-    "Katastrofický": (None, None, "disaster"), "Komedie": (35, 35, None), "Krimi": (80, 80, None),
-    "LGBT": (None, None, "lgbt"), "Muzikál": (None, None, "musical"), "Mysteriózní": (9648, 9648, None),
-    "Pohádka": (None, None, "fairy tale"), "Psychologický": (None, None, "psychological thriller"),
-    "Rodinný": (10751, 10751, None), "Romantika": (10749, None, "romance"), "Sci-Fi": (878, 10765, None),
-    "Sportovní": (None, None, "sports"), "Thriller": (53, None, "thriller"), "Válečný": (10752, 10768, None),
-    "Western": (37, 37, None), "Životopisný": (None, None, "biography"), "Krátkometrážní": (None, None, "short film"),
-    "České": (None, None, None),
+    "Vše": (None, None, None), "Romantika": (10749, None, None), "Komedie": (35, 35, None),
+    "Drama": (18, 18, None), "Dospívání": (None, None, "coming of age"), "Coming out": (None, None, "coming out"),
+    "Thriller": (53, None, None), "České": (None, None, None), "Dokumentární": (99, 99, None),
+    "Životopisný": (None, None, "biography"), "Historický": (36, None, None), "Fantasy": (14, 10765, None),
+    "Sci-Fi": (878, 10765, None), "Horor": (27, None, None), "Krimi": (80, 80, None), "Hudební": (10402, None, None),
+    "Animovaný": (16, 16, None), "Rodinný": (10751, 10751, None), "Dobrodružný": (12, 10759, None),
 }
-CONCERT_GENRES = {"Rock": "rock", "Pop": "pop", "Metal": "metal", "Hip-hop": "hip hop",
-                  "Elektronická": "electronic music", "Klasika": "classical music", "Jazz": "jazz",
-                  "Punk": "punk", "Blues": "blues", "Folk": "folk", "Country": "country music"}
 
 def slug(name):
     ascii_ = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
@@ -68,22 +61,28 @@ def discover(kind, params, limit):
     return ids[:limit]
 
 def queries(kind, name, keywords):
-    """Vrátí seznam dotazů (parametry pro /discover) pro jednu kategorii."""
-    date = "primary_release_date" if kind == "movie" else "first_air_date"
+    """Dotazy pro jednu kategorii: zvlášť každý rok od 2015 a jeden pro starší."""
+    date = "primary_release_date" if kind != "tv" else "first_air_date"
     movie_genre, tv_genre, word = CATEGORIES[name]
-    genre = movie_genre if kind == "movie" else tv_genre
-    base = {"vote_count.gte": 50}
+    genre = tv_genre if kind == "tv" else movie_genre
+    base = {"vote_count.gte": 5, "with_keywords": str(keywords["gay theme"])}
+    if kind == "short":
+        base["with_runtime.lte"] = 40
+        base["with_runtime.gte"] = 1
+    elif kind == "movie":
+        base["with_runtime.gte"] = 41
     if name == "České":
-        base = {"vote_count.gte": 3, "with_origin_country": "CZ|XC"}
-        older = dict(base, **{f"{date}.lte": "2014-12-31"})
-        return [dict(base, **{f"{date}.gte": f"{y}-01-01", f"{date}.lte": f"{y}-12-31"}) for y in YEARS] + [older]
-    if genre:
+        base.update({"vote_count.gte": 0, "with_origin_country": "CZ|XC"})
+    elif genre:
         base["with_genres"] = genre
-    elif word and keywords.get(word):
-        base["with_keywords"] = keywords[word]
-    else:
+    elif word:
+        if not keywords.get(word):
+            return []
+        base["with_keywords"] += f",{keywords[word]}"
+    elif name != "Vše":
         return []
-    return [dict(base, **{f"{date}.gte": f"{y}-01-01", f"{date}.lte": f"{y}-12-31"}) for y in YEARS]
+    years = [dict(base, **{f"{date}.gte": f"{y}-01-01", f"{date}.lte": f"{y}-12-31"}) for y in YEARS]
+    return years + [dict(base, **{f"{date}.lte": "2014-12-31"})]
 
 def detail(kind, tmdb_id):
     d = get(f"/{kind}/{tmdb_id}", language="en-US", append_to_response="external_ids,translations,keywords")
@@ -99,7 +98,7 @@ def detail(kind, tmdb_id):
     if not local:
         local = original if d.get("original_language") == "cs" else title_en
     item = {
-        "imdb": imdb, "cs": local, "en": title_en,
+        "imdb": imdb, "cs": local, "en": title_en, "o": original,
         "year": int((d.get("release_date") or d.get("first_air_date") or "0")[:4] or 0),
         "rating": round(d.get("vote_average", 0) * 10), "votes": d.get("vote_count", 0),
         "poster": d.get("poster_path"), "plotCs": cs.get("overview") or "", "plotEn": d.get("overview") or "",
@@ -115,8 +114,7 @@ def detail(kind, tmdb_id):
 
 def write(path, items):
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    # vážené řazení: málo hlasů přitahuje hodnocení k 65 %
-    m = 20 if path.endswith("ceske.json") or "/concerts/" in path else 200
+    m = 20  # vážené řazení: málo hlasů přitahuje hodnocení k 65 %
     items = sorted(items, key=lambda x: -(x["rating"] * x["votes"] + 65 * m) / (x["votes"] + m))
     with open(path, "w", encoding="utf-8") as f:
         json.dump([{k: v for k, v in x.items() if k != "_kw"} for x in items], f,
@@ -125,51 +123,28 @@ def write(path, items):
 def main(out="data"):
     if not KEY:
         sys.exit("Chybí TMDB_API_KEY.")
-    words = {c[2] for c in CATEGORIES.values() if c[2]} | {"concert"}
+    words = {c[2] for c in CATEGORIES.values() if c[2]} | {"gay theme"}
     keywords = {w: keyword_id(w) for w in sorted(words)}
-    print("Nenalezená klíčová slova:", [w for w, i in keywords.items() if not i])
+    if not keywords["gay theme"]:
+        sys.exit("TMDB nenašlo štítek gay theme.")
     counts = {}
     with cf.ThreadPoolExecutor(8) as pool:
-        for kind in ("movie", "tv"):
+        for kind in ("movie", "tv", "short"):
+            api = "tv" if kind == "tv" else "movie"
             lists = {}
             for name in CATEGORIES:
-                qs = queries(kind, name, keywords)
-                found = pool.map(lambda q: discover(kind, q, PER_YEAR), qs)
+                found = pool.map(lambda q: discover(api, q, PER_YEAR), queries(kind, name, keywords))
                 lists[name] = list(dict.fromkeys(i for ids in found for i in ids))
             unique = list(dict.fromkeys(i for ids in lists.values() for i in ids))
             print(f"{kind}: stahuji podrobnosti k {len(unique)} titulům", flush=True)
-            details = dict(zip(unique, pool.map(lambda i: detail(kind, i), unique)))
+            details = dict(zip(unique, pool.map(lambda i: detail(api, i), unique)))
             for name, ids in lists.items():
                 items = [details[i] for i in ids if details[i]]
                 write(f"{out}/{kind}/{slug(name)}.json", items)
                 counts[f"{kind}/{name}"] = len(items)
-
-        ids = []
-        if keywords.get("concert"):
-            ids = discover("movie", {"with_keywords": keywords["concert"], "with_genres": 10402, "without_genres": "18|16",
-                                     "vote_count.gte": 3}, 2000)
-        concerts = [c for c in pool.map(lambda i: detail("movie", i), ids) if c]
-        write(f"{out}/concerts/all.json", concerts)
-        counts["koncerty/vše"] = len(concerts)
-        for name, word in CONCERT_GENRES.items():
-            items = [c for c in concerts if any(word in k for k in c["_kw"])]
-            write(f"{out}/concerts/{slug(name)}.json", items)
-            counts[f"koncerty/{name}"] = len(items)
-
     with open(f"{out}/version.json", "w", encoding="utf-8") as f:
         json.dump({"updated": NOW.isoformat(), "counts": counts}, f, ensure_ascii=False, indent=1)
     print(json.dumps(counts, ensure_ascii=False, indent=1))
-    report(out)
-
-def report(out):
-    for name in ["movie/akcni", "movie/ceske", "movie/komedie", "movie/lgbt", "movie/pohadka",
-                 "tv/ceske", "concerts/all", "concerts/rock", "concerts/klasika"]:
-        with open(f"{out}/{name}.json", encoding="utf-8") as f:
-            d = json.load(f)
-        print(f"UKAZKA {name}: {len(d)} titulů, bez CZ popisu {sum(not x['plotCs'] for x in d)}, "
-              f"od 2020 {sum(x['year'] >= 2020 for x in d)}")
-        for x in d[:10]:
-            print(f"UKAZKA   {x['rating']}% ({x['votes']}) {x['year']} {x['cs']}")
 
 if __name__ == "__main__":
     main()
