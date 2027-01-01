@@ -8,8 +8,8 @@ android {
         minSdk 26
         targetSdk 34
         // při každé změně aplikace zvýšit obě čísla, jinak TV aktualizaci nenabídne
-        versionCode 4
-        versionName '2.2'
+        versionCode 5
+        versionName '2.3'
     }
     def password = System.getenv('SIGNING_PASSWORD')
     if (password) {
