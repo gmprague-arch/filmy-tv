@@ -44,8 +44,9 @@ CATEGORIES = {
 # filmy o medvědech a daddies (jen o dospělých): štítky a ručně vybrané tituly, které štítek mít nemusí
 BEAR_WORDS = ["gay bear", "bear community", "bear culture", "daddy bear"]
 BEAR_TITLES = {"movie": [("BearCity", 2010), ("BearCity 2: The Proposal", 2012), ("BearCity 3", 2016),
-                         ("Bear Nation", 2010), ("Bear Creek", 2017), ("Chuecatown", 2007)],
-               "tv": [("Where the Bears Are", 2012)], "short": []}
+                         ("Bear Nation", 2010), ("Bear Creek", 2017), ("Boystown", 2007),
+                         ("Dry Wind", 2020), ("Skeleton Crew", 2019), ("Follow the Protocol", 2022)],
+               "tv": [("Where the Bears Are", 2012), ("Bulk: The Series", 2014), ("Daddyhunt: The Serial", 2018)], "short": []}
 
 # sekce pro dospělé: nic o dětech a dospívajících
 NOT_BEARS = {"child", "childhood", "coming of age", "teenager", "teenage boy", "boy", "high school"}
