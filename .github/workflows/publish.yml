@@ -44,7 +44,8 @@ jobs:
       - name: Aplikace
         id: apk
         run: |
-          mkdir -p site/app
+          mkdir -p site/app site/web
+          cp -r app/src/main/assets/. site/web/
           if [ -n "$SIGNING_PASSWORD" ] && [ -f app/signing.p12 ]; then
             gradle --no-daemon :app:assembleRelease
             cp app/build/outputs/apk/release/app-release.apk site/app/filmy-tv.apk

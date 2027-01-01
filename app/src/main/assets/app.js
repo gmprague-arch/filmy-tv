@@ -1,6 +1,7 @@
 'use strict';
-const BASE = window.DATA_BASE || 'https://gmprague-arch.github.io/filmy-tv/';
 const native = window.Native || null;
+// webová verze leží na stejném webu ve složce web/, data bere o úroveň výš
+const BASE = window.DATA_BASE || (native ? 'https://gmprague-arch.github.io/filmy-tv/' : '../');
 const MAIN = [['Vše','rainbow','#ffffff'],['Romantika','heart','#ff7ba9'],['Komedie','smile','#ffd75e'],['Drama','mask','#c9a6ff'],['Dospívání','star','#8be08b'],['Coming out','wand','#6fd3ff'],['Thriller','eye','#cfd6ea'],['České','flag','#ff8f8f']];
 const MORE = [['Dobrodružný','compass','#ffb86b'],['Dokumentární','camera','#9fd8c8'],['Drama','mask','#c9a6ff'],['Fantasy','wand','#f0a6ff'],['Historický','column','#d9c29a'],['Horor','ghost','#cfd6ea'],['Hudební','note','#7fe0e8'],['Katastrofický','wave','#6fb6ff'],['Krimi','search','#ff9d9d'],['Muzikál','mic','#ffa8d8'],['Mysteriózní','question','#a9b4ff'],['Pohádka','crown','#ffd75e'],['Psychologický','spiral','#b8e986'],['Rodinný','home','#ffc28a'],['Sportovní','cup','#ffe27a'],['Válečný','shield','#b7c98f'],['Western','star','#e8b070'],['Životopisný','person','#a8d0ff'],['Krátkometrážní','timer','#8fe3b0']];
 const find = (n) => MAIN.concat(MORE).find((m) => m[0] === n) || [n, 'film', '#8fd0ff'];
@@ -67,7 +68,7 @@ const screens = {
   home() {
     visible = filtered();
     const today = new Date().toLocaleDateString(li() ? 'en-GB' : 'cs-CZ', { weekday: 'long', day: 'numeric', month: 'long' });
-    const types = [['movie', tr('films')], ['tv', tr('series')], ['short', li() ? 'Shorts' : 'Krátké'], ['gt', 'Gaytitulky']].map((t) => btn('type', t[0], 'g type' + (state.type === t[0] ? ' on' : ''), t[1])).join('');
+    const types = [['movie', tr('films')], ['tv', tr('series')], ['short', li() ? 'Shorts' : 'Krátké'], ['gt', 'Gaytitulky']].filter((t) => native || t[0] !== 'gt').map((t) => btn('type', t[0], 'g type' + (state.type === t[0] ? ' on' : ''), t[1])).join('');
     const cats = MAIN.map((c) => btn('cat', c[0], 'g cat' + (state.cat === c[0] ? ' on' : ''), icon(c, 32) + `<span>${esc(nm(c[0]))}</span>`)).join('');
     const eras = state.cat === 'České' ? btn('era', 'new', 'g pill' + (state.era === 'new' ? ' on' : ''), (li() ? 'Since 2020' : 'Od roku 2020')) + btn('era', 'old', 'g pill' + (state.era === 'old' ? ' on' : ''), tr('older')) : '';
     const up = update ? btn('update', '', 'g pill on', (li() ? 'New update ' : 'Nová aktualizace ') + esc(update.name)) : '';
@@ -170,7 +171,8 @@ document.addEventListener('click', (e) => {
   if (act === 'stremio') {
     const x = state.item;
     const url = x.gt ? `stremio:///search?search=${encodeURIComponent(x.gt.name.split(' / ').pop())}` : state.type === 'tv' ? `stremio:///detail/series/${x.imdb}` : `stremio:///detail/movie/${x.imdb}/${x.imdb}`;
-    if (native) native.open(url); else window.toast(url);
+    if (native) native.open(url);
+    else window.open(url.replace('stremio:///', 'https://web.stremio.com/#/'), '_blank', 'noopener');
     return;
   }
   actions[act](b.dataset.arg);
@@ -219,6 +221,12 @@ window.gtChanged = () => {
 window.gtError = (why) => window.toast(why === 'format' ? 'Gaytitulky: stránku se nepodařilo přečíst.' : 'Gaytitulky se teď nepodařilo načíst.');
 const PRIDE_FLAG = '<svg class="pride" width="150" height="100" viewBox="0 0 150 100">' + ['#e40303','#ff8c00','#ffed00','#00a03c','#2f6bff','#8a12a8'].map((c, i) => `<rect y="${i * 100 / 6}" width="150" height="17" fill="${c}"/>`).join('') + [[72,'#000'],[60,'#784f17'],[48,'#5bcefa'],[36,'#f5a9b8'],[24,'#fff']].map(([w, c]) => w >= 50 ? `<path d="M0 0H${w - 50}L${w} 50L${w - 50} 100H0Z" fill="${c}"/>` : `<path d="M0 ${50 - w}L${w} 50L0 ${50 + w}Z" fill="${c}"/>`).join('') + '</svg>';
 gtStart();
+if (!native) {
+  const fit = () => { document.body.style.zoom = Math.min(1, innerWidth / 1920, innerHeight / 1080); };
+  document.documentElement.style.background = '#0d0a1a';
+  document.body.style.margin = '0 auto';
+  addEventListener('resize', fit); fit();
+}
 setInterval(() => { const c = document.getElementById('clock'); if (c) c.textContent = clock(); }, 10000);
 fetchList();
 render();
